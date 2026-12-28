@@ -34,8 +34,8 @@ jobs:
           set -Eeuo pipefail
           [[ "$AUTHORIZED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$(git rev-parse HEAD)" == "$AUTHORIZED_HEAD_SHA" ]]
-          SOURCE=99fe38b18071507b9ebdca6a202456b8430a3f2f
-          [[ "$(git rev-parse "$SOURCE^{tree}")" == '366b38ffa6b72c1033a6a208b3877ada2b766756' ]]
+          SOURCE=f59906e0c07dc72a3c77e9171ee5d5342e452f8c
+          [[ "$(git rev-parse "$SOURCE^{tree}")" == 'ec421723b9fc432aa14fabc33cb60f567887f978' ]]
           git merge-base --is-ancestor "$SOURCE" HEAD
           # The platform harness archives only this immutable runtime tree.
           # Fail closed before running it if any runtime file changed.

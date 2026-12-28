@@ -46,7 +46,7 @@ PYDIAG
 trap finish EXIT
 note "V001 real platform acceptance: Linux x86_64 GitHub-hosted Docker Engine, no registry/market publication, synthetic fixtures only"
 note "harness source $(git rev-parse HEAD)"
-note "image mode: exact local source 99fe38b18071507b9ebdca6a202456b8430a3f2f; no registry or market"
+note "image mode: exact local source f59906e0c07dc72a3c77e9171ee5d5342e452f8c; no registry or market"
 note "installer v1.4.10 commit a2c8b50b8caea78b704056494ee2a0445151c03b (frontend 1.4.10; backend/encore/broker 1.4.9)"
 # codeload gzip bytes can differ across regions; verify the actual immutable Git
 # object and release tag, then archive just the verified tree.
@@ -126,9 +126,9 @@ printf '%s  %s\n' 'baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473
 chmod 700 "$BASE/private/tp-agent-linux-amd64"
 note 'PASS official unmodified linux/amd64 Agent SHA256 baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656 (release plugin-connectors-v1.0.2; architecture-specific binary, no embedded VCS revision)'
 # Build only the exact source tree. Harness changes are excluded.
-SOURCE=99fe38b18071507b9ebdca6a202456b8430a3f2f
+SOURCE=f59906e0c07dc72a3c77e9171ee5d5342e452f8c
 STAGE=exact-source
-[[ "$(git -C "$REPO" rev-parse "$SOURCE^{tree}")" == 366b38ffa6b72c1033a6a208b3877ada2b766756 ]]
+[[ "$(git -C "$REPO" rev-parse "$SOURCE^{tree}")" == ec421723b9fc432aa14fabc33cb60f567887f978 ]]
 git -C "$REPO" merge-base --is-ancestor "$SOURCE" HEAD
 # Only harness or its documentation may differ from exact runtime source.
 if git -C "$REPO" diff --name-only "$SOURCE"..HEAD | grep -Ev '^(\.github/workflows/acceptance-v1410\.yml|ci/v1410/[^/]+|ci/v1410/aclprobe/main(_test)?\.go)$'; then exit 1; fi
@@ -156,6 +156,8 @@ step lab-sign-catalog python3 tools/plugin_catalog.py publish --key "$BASE/priva
 step lab-verify-catalog python3 tools/plugin_catalog.py verify --trust-root "$BASE/private/trust/lab-only-root.pem" --catalog "$BASE/private/catalog/plugin-catalog.json"
 # Simulator has no exposed port; classic egress allowlist is operator input later.
 step build-simulator env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$BASE/private/simulator" "$CI/simulator.go"
+step harness-access-order-fixture python3 "$CI/test_access_order.py"
+step harness-runtime-policy-fixture python3 "$CI/test_running_policy.py"
 step build-credential-probe env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C "$REPO" build -trimpath -o "$BASE/private/v001-probe" ./ci/v1410/aclprobe
 chmod 755 "$BASE/private/simulator"
 mkdir -m755 "$BASE/private/fixture-state"
@@ -185,7 +187,7 @@ bind_phase(){
   local phase="$1" bind_rc=0
   STAGE="actual-$phase-bind"; note "START $STAGE"
   python3 "$CI/bind.py" "$phase" > "$BASE/private/$STAGE.log" 2>&1 || bind_rc=$?
-  grep -E '^(START_BIND|PASS_BIND|FAIL_BIND) (site|classic|deny|rebind) (tenant-auth|installed-service-form|classic-access-create|classic-no-cidr-no-result|site-positive-witness|persisted-access-verify|site-access-create|positive-device-discovery|negative-persisted-access-no-result|native-template|native-device-config|native-device-batch-bind)( api-code-[0-9]{1,8})?$' "$BASE/private/$STAGE.log" >> "$E" || true
+  grep -E '^(START_BIND|PASS_BIND|FAIL_BIND) (site|classic|deny|rebind) (tenant-auth|installed-service-form|classic-access-create|classic-no-cidr-no-result|site-positive-witness|persisted-access-verify|site-access-create|positive-device-discovery|negative-persisted-access-no-result|native-template|native-device-config|native-device-batch-bind|native-scoped-device-detail)( api-code-[0-9]{1,8})?$' "$BASE/private/$STAGE.log" >> "$E" || true
   if ((bind_rc)); then return "$bind_rc"; fi
   note "PASS $STAGE"
 }

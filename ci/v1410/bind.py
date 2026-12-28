@@ -44,7 +44,7 @@ elif phase=='site':
 else:
     mark('persisted-access-verify');saved=read_private('v001-classic-access.json');assert saved['voucher']==voucher(cfg);aid=order.verify(saved['access_id'],cfg);done()
 mark('positive-device-discovery');records=order.discover(aid,cfg)['list'];assert len(records)==1
-record=records[0];assert record['device_number']==number and json.loads(record['protocol_config'])=={'remote_id':remote} and not record.get('is_bind',False);done()
+record=records[0];assert record['device_number']==number and json.loads(record['protocol_config'])=={'remote_id':remote,'device_number':number} and not record.get('is_bind',False);done()
 if phase=='classic':
     mark('negative-persisted-access-no-result')
     for i,changes in enumerate(({'component_id':'0'},{'component_id':'0700001'},{'component_id':'999999'},{'base_url':'http://192.0.2.1'},{'profile':'ohmpilot-device'})):
@@ -67,7 +67,14 @@ mark('native-device-batch-bind');result=api('POST','/api/v1/device/service/acces
 if isinstance(result,list) and len(result)==1:bound=result[0]
 else:
     hits=[x for x in api('GET','/api/v1/device/list',tenant,query={'name':name,'page':1,'page_size':10})['list'] if x.get('name')==name];assert len(hits)==1;bound=hits[0]
-assert bound.get('id')
+assert bound.get('id');done()
+mark('native-scoped-device-detail')
+detail=api('GET','/api/v1/device/detail/'+bound['id'],tenant)
+# Independent check of the exact CE stored number, not the external discovery number.
+scoped='svc-'+hashlib.sha256((order.scope+':'+aid+':'+number).encode()).hexdigest()[:32]
+assert detail['id']==bound['id'] and detail.get('tenant_id')==order.scope and detail.get('service_access_id')==aid
+assert detail.get('device_number')==scoped and scoped!=number and json.loads(detail['protocol_config'])=={'remote_id':remote,'device_number':number}
+assert detail.get('is_enabled')=='enabled' and detail.get('activate_flag')=='active'
 if phase=='rebind':assert bound['id']!=old_id
 state[task]={'device_id':bound['id'],'device_number':number,'voucher':voucher(cfg),'access_id':aid,'config_id':cid}
 if 'SITE' in state and 'CLASSIC' in state:assert state['SITE']['device_id']!=state['CLASSIC']['device_id']
