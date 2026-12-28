@@ -181,10 +181,18 @@ verify_runtime(){
   note "PASS $STAGE"
 }
 verify_runtime site
-step actual-site-bind python3 "$CI/bind.py" site
+bind_phase(){
+  local phase="$1" bind_rc=0
+  STAGE="actual-$phase-bind"; note "START $STAGE"
+  python3 "$CI/bind.py" "$phase" > "$BASE/private/$STAGE.log" 2>&1 || bind_rc=$?
+  grep -E '^(START_BIND|PASS_BIND|FAIL_BIND) (site|classic|deny|rebind) (tenant-auth|installed-service-form|classic-access-create|classic-no-cidr-no-result|site-positive-witness|persisted-access-verify|site-access-create|positive-device-discovery|negative-persisted-access-no-result|native-template|native-device-config|native-device-batch-bind)( api-code-[0-9]{1,8})?$' "$BASE/private/$STAGE.log" >> "$E" || true
+  if ((bind_rc)); then return "$bind_rc"; fi
+  note "PASS $STAGE"
+}
+bind_phase site
 step refresh-site-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
 step actual-site-baseline python3 "$CI/readback.py" site
-step classic-denied-before-cidr python3 "$CI/bind.py" deny
+bind_phase deny
 STAGE=operator-config-classic
 set +e
 python3 "$CI/install.py" classic > "$BASE/private/install-classic.log" 2>&1
@@ -194,7 +202,7 @@ python3 "$CI/install_evidence.py" "$BASE/private/install-classic.log" >> "$E"
 python3 "$CI/activation_evidence.py" >> "$E"
 if ((install_rc)); then exit "$install_rc"; fi
 verify_runtime classic
-step actual-classic-bind python3 "$CI/bind.py" classic
+bind_phase classic
 step refresh-classic-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
 STAGE=actual-native-readback
 set +e
