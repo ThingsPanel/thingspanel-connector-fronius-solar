@@ -171,7 +171,16 @@ set -e
 python3 "$CI/install_evidence.py" "$BASE/private/install-site.log" >> "$E"
 python3 "$CI/activation_evidence.py" >> "$E"
 if ((install_rc)); then exit "$install_rc"; fi
-step verify-site-runtime python3 "$CI/verify_running_policy.py" "$IMAGE" site
+verify_runtime(){
+  local phase="$1" policy_rc=0
+  STAGE="verify-$phase-runtime"; note "START $STAGE"
+  python3 "$CI/verify_running_policy.py" "$IMAGE" "$phase" > "$BASE/private/$STAGE.log" 2>&1 || policy_rc=$?
+  # Fixed labels only; never copy raw Docker inspect values or credentials.
+  grep -E '^(PASS_RUNTIME (site|classic) exact-agent-nonroot-policy-and-operator-cidr|FAIL_RUNTIME (site|classic) (ledger-identity|ledger-started|container-image-running|runtime-user-entrypoint|runtime-pid|proc-uid|proc-gid|readonly-rootfs|cap-drop-all|no-new-privileges|unprivileged-no-cap-add|runtime-interval|operator-cidr|inspection-unavailable))$' "$BASE/private/$STAGE.log" >> "$E" || true
+  if ((policy_rc)); then return "$policy_rc"; fi
+  note "PASS $STAGE"
+}
+verify_runtime site
 step actual-site-bind python3 "$CI/bind.py" site
 step refresh-site-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
 step actual-site-baseline python3 "$CI/readback.py" site
@@ -184,7 +193,7 @@ set -e
 python3 "$CI/install_evidence.py" "$BASE/private/install-classic.log" >> "$E"
 python3 "$CI/activation_evidence.py" >> "$E"
 if ((install_rc)); then exit "$install_rc"; fi
-step verify-classic-runtime python3 "$CI/verify_running_policy.py" "$IMAGE" classic
+verify_runtime classic
 step actual-classic-bind python3 "$CI/bind.py" classic
 step refresh-classic-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
 STAGE=actual-native-readback
