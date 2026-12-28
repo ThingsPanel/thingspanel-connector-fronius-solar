@@ -138,7 +138,7 @@ func TestClassicRuntimeMQTT(t *testing.T) {
 		}
 	}
 	acl := filepath.Join(dir, "acl")
-	if e := os.WriteFile(acl, []byte("user fixture-token\ntopic write devices/telemetry\ntopic write devices/status/classic-device\nuser observer\ntopic read devices/#\n"), 0600); e != nil {
+	if e := os.WriteFile(acl, []byte("user fixture-token\ntopic write devices/telemetry\ntopic write devices/status/11223344-1111-4111-8111-112233445566\nuser observer\ntopic read devices/#\n"), 0600); e != nil {
 		t.Fatal(e)
 	}
 
@@ -180,9 +180,9 @@ func TestClassicRuntimeMQTT(t *testing.T) {
 	defer oem.Close()
 	voucher := map[string]any{"base_url": oem.URL, "source_id": "classic-1", "profile": ohmpilotMode, "component_id": "700001"}
 	remote := "ohmpilot:component:700001"
-	device := map[string]any{"id": "classic-device", "device_number": deviceNumber("classic-1", remote), "protocol_config": marshal(map[string]any{"remote_id": remote}), "voucher": marshal(map[string]any{"username": "fixture-token", "password": "synthetic-password"})}
+	device := map[string]any{"id": "11223344-1111-4111-8111-112233445566", "device_number": stockDeviceNumber("1234abcd", "22334455-2222-4222-8222-223344556677", deviceNumber("classic-1", remote)), "tenant_id": "1234abcd", "service_access_id": "22334455-2222-4222-8222-223344556677", "is_enabled": "enabled", "activate_flag": "active", "protocol_config": marshal(map[string]any{"remote_id": remote, "device_number": deviceNumber("classic-1", remote)}), "voucher": marshal(map[string]any{"username": "fixture-token", "password": "synthetic-password"})}
 	var access atomic.Value
-	access.Store(marshal([]any{map[string]any{"id": "fixture-access", "tenant_id": "fixture-tenant", "voucher": marshal(voucher), "devices": []any{device}}}))
+	access.Store(marshal([]any{map[string]any{"id": "22334455-2222-4222-8222-223344556677", "tenant_id": "1234abcd", "voucher": marshal(voucher), "devices": []any{device}}}))
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/plugin/service/access/list" || r.Header.Get("Authorization") != "Bearer fixture-managed-token" {
 			http.Error(w, "denied", 401)
@@ -201,7 +201,7 @@ func TestClassicRuntimeMQTT(t *testing.T) {
 	}
 	sync()
 	cfg, tokens := h.snapshot()
-	if tokens["classic-device"] != "fixture-token" || value(cfg["classic-device"], "remote_id") != remote {
+	if tokens["11223344-1111-4111-8111-112233445566"] != "fixture-token" || value(cfg["11223344-1111-4111-8111-112233445566"], "remote_id") != remote {
 		t.Fatal("binding missing")
 	}
 	h.publishTelemetry(ctx)
@@ -215,7 +215,7 @@ func TestClassicRuntimeMQTT(t *testing.T) {
 		}
 	}
 	var telemetry map[string]any
-	if e := json.Unmarshal(got["devices/telemetry"], &telemetry); e != nil || telemetry["ohmpilot_power_w"] != float64(0) || telemetry["ohmpilot_temperature_c"] != 21.5 || string(got["devices/status/classic-device"]) != "1" {
+	if e := json.Unmarshal(got["devices/telemetry"], &telemetry); e != nil || telemetry["ohmpilot_power_w"] != float64(0) || telemetry["ohmpilot_temperature_c"] != 21.5 || string(got["devices/status/11223344-1111-4111-8111-112233445566"]) != "1" {
 		t.Fatalf("bad runtime output %v", telemetry)
 	}
 	noEvents := func() {
@@ -231,15 +231,15 @@ func TestClassicRuntimeMQTT(t *testing.T) {
 	body.Store(freshFlow(`"P_AC_Total":33,"Temperature":null,"State":"normal"`))
 	// Authenticated backend returns a mismatched device number; binding must be cleared.
 	device["device_number"] = "wrong-number"
-	access.Store(marshal([]any{map[string]any{"id": "fixture-access", "tenant_id": "fixture-tenant", "voucher": marshal(voucher), "devices": []any{device}}}))
+	access.Store(marshal([]any{map[string]any{"id": "22334455-2222-4222-8222-223344556677", "tenant_id": "1234abcd", "voucher": marshal(voucher), "devices": []any{device}}}))
 	sync()
 	noEvents()
 	cfg, _ = h.snapshot()
 	if len(cfg) != 0 {
 		t.Fatal("wrong binding retained")
 	}
-	device["device_number"] = deviceNumber("classic-1", remote)
-	access.Store(marshal([]any{map[string]any{"id": "fixture-access", "tenant_id": "fixture-tenant", "voucher": marshal(voucher), "devices": []any{device}}}))
+	device["device_number"] = stockDeviceNumber("1234abcd", "22334455-2222-4222-8222-223344556677", deviceNumber("classic-1", remote))
+	access.Store(marshal([]any{map[string]any{"id": "22334455-2222-4222-8222-223344556677", "tenant_id": "1234abcd", "voucher": marshal(voucher), "devices": []any{device}}}))
 	sync()
 	h.publishTelemetry(ctx)
 	got = map[string][]byte{}
@@ -257,7 +257,7 @@ func TestClassicRuntimeMQTT(t *testing.T) {
 	}
 	// Rotated wrong broker credentials must be rejected; no invented success.
 	device["voucher"] = marshal(map[string]any{"username": "fixture-token", "password": "wrong-synthetic"})
-	access.Store(marshal([]any{map[string]any{"id": "fixture-access", "tenant_id": "fixture-tenant", "voucher": marshal(voucher), "devices": []any{device}}}))
+	access.Store(marshal([]any{map[string]any{"id": "22334455-2222-4222-8222-223344556677", "tenant_id": "1234abcd", "voucher": marshal(voucher), "devices": []any{device}}}))
 	sync()
 	noEvents()
 	access.Store("[]")

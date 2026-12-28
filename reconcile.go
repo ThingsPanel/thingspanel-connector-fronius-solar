@@ -62,6 +62,7 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 	}
 	seen := map[string]bool{}
 	current, tokens := h.snapshot()
+	badDevices, badAccesses := ambiguousClassic(accesses, current)
 	for _, access := range accesses {
 		voucher := parseMap(access["voucher"])
 		devices, _ := access["devices"].([]any)
@@ -71,7 +72,7 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 				continue
 			}
 			id, _ := dev["id"].(string)
-			if id == "" {
+			if id == "" || badDevices[id] || badAccesses[exactString(access, "id")] {
 				continue
 			}
 			cfg := clone(voucher)
@@ -83,6 +84,19 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 			deviceVoucher := parseMap(dev["voucher"])
 			token, _ := deviceVoucher["username"].(string)
 			cfg["_tp_password"], _ = deviceVoucher["password"].(string)
+			if value(cfg, "profile") == ohmpilotMode {
+				// Clear untrusted aliases then require the current authoritative
+				// scope on every reconciliation, even if config appears unchanged.
+				delete(cfg, "_tp_external_number")
+				if e := classicAuthority(access, dev, cfg); e != nil {
+					slog.Warn("classic binding authority mismatch")
+					continue
+				}
+				if e := validateClassicBinding(id, token, cfg); e != nil {
+					slog.Warn("classic binding identity mismatch")
+					continue
+				}
+			}
 			if old, ok := current[id]; !ok || tokens[id] != token || old["_tp_password"] != cfg["_tp_password"] {
 				err = h.OnDeviceAdd(ctx, sdk.DeviceAddRequest{DeviceID: id, DeviceConfig: cfg, AccessToken: token})
 			} else if !sameConfig(old, cfg) {

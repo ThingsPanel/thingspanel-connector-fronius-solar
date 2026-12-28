@@ -67,7 +67,10 @@ func (h *handler) ListDevices(ctx context.Context, req sdk.DeviceListRequest) (s
 			return sdk.DeviceListResponse{}, fmt.Errorf("empty or duplicate remote id")
 		}
 		seen[d.ID] = true
-		list = append(list, sdk.DiscoveredDevice{DeviceName: d.Name, DeviceNumber: deviceNumber(value(cfg, "source_id"), d.ID), Description: d.Description, ProtocolConfig: marshal(map[string]any{"remote_id": d.ID})})
+		external := deviceNumber(value(cfg, "source_id"), d.ID)
+		// Stock namespaces its persisted device_number by tenant/access. Preserve
+		// the discovered external number in protocol_config for native is_bind.
+		list = append(list, sdk.DiscoveredDevice{DeviceName: d.Name, DeviceNumber: external, Description: d.Description, ProtocolConfig: marshal(map[string]any{"remote_id": d.ID, "device_number": external})})
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].DeviceNumber < list[j].DeviceNumber })
 	page, size := req.Page, req.PageSize
@@ -124,7 +127,7 @@ func (h *handler) validateClassicChange(id, token string, cfg map[string]any) er
 	oldClassic := value(old, "profile") == ohmpilotMode
 	newClassic := value(cfg, "profile") == ohmpilotMode
 	err := validateClassicBinding(id, token, cfg)
-	if err == nil && exists && (oldClassic || newClassic) && (oldClassic != newClassic || value(old, "source_id") != value(cfg, "source_id") || value(old, "component_id") != value(cfg, "component_id") || value(old, "base_url") != value(cfg, "base_url") || value(old, "remote_id") != value(cfg, "remote_id")) {
+	if err == nil && exists && (oldClassic || newClassic) && (oldClassic != newClassic || value(old, "source_id") != value(cfg, "source_id") || value(old, "component_id") != value(cfg, "component_id") || value(old, "base_url") != value(cfg, "base_url") || value(old, "remote_id") != value(cfg, "remote_id") || value(old, "_tp_scope") != value(cfg, "_tp_scope") || value(old, "_tp_external_number") != value(cfg, "_tp_external_number") || value(old, "device_number") != value(cfg, "device_number")) {
 		err = fmt.Errorf("classic identity change requires unbind and new discovery")
 	}
 	if err != nil && oldClassic {
