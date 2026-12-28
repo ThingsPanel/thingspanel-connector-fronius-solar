@@ -131,7 +131,7 @@ STAGE=exact-source
 [[ "$(git -C "$REPO" rev-parse "$SOURCE^{tree}")" == 366b38ffa6b72c1033a6a208b3877ada2b766756 ]]
 git -C "$REPO" merge-base --is-ancestor "$SOURCE" HEAD
 # Only harness or its documentation may differ from exact runtime source.
-if git -C "$REPO" diff --name-only "$SOURCE"..HEAD | grep -Ev '^(.github/workflows/acceptance-v1410.yml|ci/v1410/[^/]+|ci/v1410/aclprobe/main(_test)?.go)$'; then exit 1; fi
+if git -C "$REPO" diff --name-only "$SOURCE"..HEAD | grep -Ev '^(\.github/workflows/acceptance-v1410\.yml|ci/v1410/[^/]+|ci/v1410/aclprobe/main(_test)?\.go)$'; then exit 1; fi
 mkdir -m700 "$BASE/private/connector-source"
 git -C "$REPO" archive --format=tar "$SOURCE" | tar -xf - -C "$BASE/private/connector-source"
 step build-local-source-image docker build --platform linux/amd64 -t "$TP819_PROJECT-v001:source" "$BASE/private/connector-source"

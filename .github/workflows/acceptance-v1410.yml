@@ -39,7 +39,7 @@ jobs:
           git merge-base --is-ancestor "$SOURCE" HEAD
           # The platform harness archives only this immutable runtime tree.
           # Fail closed before running it if any runtime file changed.
-          if git diff --name-only "$SOURCE"..HEAD | grep -Ev '^(.github/workflows/acceptance-v1410.yml|ci/v1410/[^/]+|ci/v1410/aclprobe/main(_test)?.go)$'; then exit 1; fi
+          if git diff --name-only "$SOURCE"..HEAD | grep -Ev '^(\.github/workflows/acceptance-v1410\.yml|ci/v1410/[^/]+|ci/v1410/aclprobe/main(_test)?\.go)$'; then exit 1; fi
       - name: V001 local source platform acceptance (no publication)
         run: |
           export TP819_LAB_DIR="$RUNNER_TEMP/$TP819_PROJECT/stack"
