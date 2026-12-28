@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Only actual tenant API readback; independent synthetic fixture changes."""
-from lab_api import *
-import sys,subprocess,math
+from lab_api import ROOT, api, init, login, read_private
+import json, math, pathlib, secrets, subprocess, sys, time, urllib.error
 from readback_timestamp import current_stamp,history_stamp,rfc3339_ms,explicit_read_denial
 phase=sys.argv[1];assert phase in ('site','all')
 STAGE='GLOBAL fixture tenant and state'
