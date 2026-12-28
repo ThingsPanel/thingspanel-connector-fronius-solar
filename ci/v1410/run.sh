@@ -158,6 +158,7 @@ step lab-verify-catalog python3 tools/plugin_catalog.py verify --trust-root "$BA
 step build-simulator env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$BASE/private/simulator" "$CI/simulator.go"
 step harness-access-order-fixture python3 "$CI/test_access_order.py"
 step harness-runtime-policy-fixture python3 "$CI/test_running_policy.py"
+step harness-readback-timestamp-fixture python3 "$CI/test_readback_timestamp.py"
 step build-credential-probe env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C "$REPO" build -trimpath -o "$BASE/private/v001-probe" ./ci/v1410/aclprobe
 chmod 755 "$BASE/private/simulator"
 mkdir -m755 "$BASE/private/fixture-state"
@@ -193,7 +194,16 @@ bind_phase(){
 }
 bind_phase site
 step refresh-site-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
-step actual-site-baseline python3 "$CI/readback.py" site
+readback_phase(){
+  local phase="$1" readback_rc=0
+  STAGE="actual-$phase-readback"; note "START $STAGE"
+  python3 "$CI/readback.py" "$phase" > "$BASE/private/$STAGE.log" 2>&1 || readback_rc=$?
+  # Labels are explicit fixed harness strings; never forward traceback or API values.
+  grep -E '^(PASS|START_READBACK|FAIL_READBACK) (SITE|CLASSIC|GLOBAL) [a-zA-Z0-9 _-]+$' "$BASE/private/$STAGE.log" >> "$E" || true
+  if ((readback_rc)); then return "$readback_rc"; fi
+  note "PASS $STAGE"
+}
+readback_phase site
 bind_phase deny
 STAGE=operator-config-classic
 set +e
@@ -206,11 +216,5 @@ if ((install_rc)); then exit "$install_rc"; fi
 verify_runtime classic
 bind_phase classic
 step refresh-classic-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
-STAGE=actual-native-readback
-set +e
-python3 "$CI/readback.py" all > "$BASE/private/readback.log" 2>&1
-readback_rc=$?
-set -e
-grep -E '^PASS (SITE|CLASSIC|GLOBAL) [a-zA-Z0-9 _-]+$' "$BASE/private/readback.log" >> "$E" || true
-if ((readback_rc)); then exit "$readback_rc"; fi
+readback_phase all
 note 'PASS PLATFORM ACCEPTANCE (synthetic-device test); hardware, packaged image and formal release NOT tested'
