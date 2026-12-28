@@ -220,7 +220,13 @@ func validateClassicBinding(id, token string, cfg map[string]any) error {
 	if !enabled {
 		return nil
 	}
-	if id == "" || token == "" || value(cfg, "remote_id") != p.remote || value(cfg, "device_number") != deviceNumber(value(cfg, "source_id"), p.remote) {
+	var scope []string
+	external := deviceNumber(value(cfg, "source_id"), p.remote)
+	if !nativeUUID(id) || token == "" || value(cfg, "remote_id") != p.remote ||
+		value(cfg, "_tp_external_number") != external ||
+		json.Unmarshal([]byte(value(cfg, "_tp_scope")), &scope) != nil || len(scope) != 2 ||
+		!nativeTenant(scope[0]) || !nativeUUID(scope[1]) ||
+		value(cfg, "device_number") != stockDeviceNumber(scope[0], scope[1], external) {
 		return errors.New("classic binding does not match discovered identity")
 	}
 	return nil
