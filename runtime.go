@@ -88,6 +88,9 @@ func (h *handler) ListDevices(ctx context.Context, req sdk.DeviceListRequest) (s
 func (h *handler) OnDeviceAdd(_ context.Context, req sdk.DeviceAddRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if err := h.validateClassicChange(req.DeviceID, req.AccessToken, req.DeviceConfig); err != nil {
+		return err
+	}
 	if h.tokens[req.DeviceID] != req.AccessToken || !sameConfig(h.bound[req.DeviceID], req.DeviceConfig) {
 		if client := h.clients[req.DeviceID]; client != nil {
 			client.Disconnect(250)
@@ -101,6 +104,9 @@ func (h *handler) OnDeviceAdd(_ context.Context, req sdk.DeviceAddRequest) error
 func (h *handler) OnConfigUpdate(_ context.Context, req sdk.ConfigUpdateRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if err := h.validateClassicChange(req.DeviceID, h.tokens[req.DeviceID], req.DeviceConfig); err != nil {
+		return err
+	}
 	if !sameConfig(h.bound[req.DeviceID], req.DeviceConfig) {
 		if c := h.clients[req.DeviceID]; c != nil {
 			c.Disconnect(250)
@@ -110,6 +116,28 @@ func (h *handler) OnConfigUpdate(_ context.Context, req sdk.ConfigUpdateRequest)
 	h.bound[req.DeviceID] = clone(req.DeviceConfig)
 	return nil
 }
+
+// Called under h.mu. Reject changed source/component identity on an existing
+// classic binding; clear it immediately rather than retaining stale access.
+func (h *handler) validateClassicChange(id, token string, cfg map[string]any) error {
+	old, exists := h.bound[id]
+	oldClassic := value(old, "profile") == ohmpilotMode
+	newClassic := value(cfg, "profile") == ohmpilotMode
+	err := validateClassicBinding(id, token, cfg)
+	if err == nil && exists && (oldClassic || newClassic) && (oldClassic != newClassic || value(old, "source_id") != value(cfg, "source_id") || value(old, "component_id") != value(cfg, "component_id") || value(old, "base_url") != value(cfg, "base_url") || value(old, "remote_id") != value(cfg, "remote_id")) {
+		err = fmt.Errorf("classic identity change requires unbind and new discovery")
+	}
+	if err != nil && oldClassic {
+		if c := h.clients[id]; c != nil {
+			c.Disconnect(250)
+		}
+		delete(h.clients, id)
+		delete(h.bound, id)
+		delete(h.tokens, id)
+	}
+	return err
+}
+
 func (h *handler) OnDeviceDelete(_ context.Context, req sdk.DeviceDeleteRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
