@@ -17,6 +17,8 @@ spec:
   envVars:
     LOG_LEVEL: "info"
     SERVICE_SYNC_INTERVAL: "60s"
+    # Optional new classic profile is fail-closed until operator sets exact CIDR(s).
+    FRONIUS_OHMPILOT_ALLOWED_CIDRS: ""
   resources:
     cpuRequest: "100m"
     memoryRequest: "64Mi"

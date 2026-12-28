@@ -8,7 +8,7 @@ import (
 )
 
 func Schema() map[string]any {
-	return map[string]any{"type": "object", "required": []string{"base_url"}, "properties": map[string]any{"base_url": map[string]any{"type": "string", "title": "Fronius LAN base URL"}, "name": map[string]any{"type": "string", "title": "站点名称"}}}
+	return map[string]any{"type": "object", "required": []string{"base_url"}, "properties": map[string]any{"base_url": map[string]any{"type": "string", "title": "Fronius LAN base URL"}, "name": map[string]any{"type": "string", "title": "设备名称"}, "profile": map[string]any{"type": "string", "title": "采集对象", "enum": []string{"site", ohmpilotMode}, "default": "site"}, "component_id": map[string]any{"type": "string", "title": "经典 Ohmpilot ComponentId（仅选此模式时填写）"}}}
 }
 
 type powerFlow struct {
@@ -69,6 +69,20 @@ func readSite(ctx context.Context, cfg map[string]any) (map[string]any, error) {
 	return m, nil
 }
 func Discover(ctx context.Context, cfg map[string]any) ([]Device, error) {
+	p, enabled, e := classicProfile(cfg)
+	if e != nil {
+		return nil, e
+	}
+	if enabled {
+		if _, e := readClassic(ctx, p); e != nil {
+			return nil, e
+		}
+		n := value(cfg, "name")
+		if n == "" {
+			n = "Fronius Ohmpilot " + p.id
+		}
+		return []Device{{ID: p.remote, Name: n, Description: "Fronius classic Ohmpilot component monitoring"}}, nil
+	}
 	if _, e := readSite(ctx, cfg); e != nil {
 		return nil, e
 	}
@@ -79,6 +93,17 @@ func Discover(ctx context.Context, cfg map[string]any) ([]Device, error) {
 	return []Device{{ID: "site", Name: n, Description: "Fronius V1 site power flow (read-only)"}}, nil
 }
 func Collect(ctx context.Context, cfg map[string]any) (map[string]map[string]any, error) {
+	p, enabled, e := classicProfile(cfg)
+	if e != nil {
+		return nil, e
+	}
+	if enabled {
+		m, e := readClassic(ctx, p)
+		if e != nil {
+			return nil, e
+		}
+		return map[string]map[string]any{p.remote: m}, nil
+	}
 	m, e := readSite(ctx, cfg)
 	if e != nil {
 		return nil, e

@@ -1,0 +1,65 @@
+name: V001 exact local source stock acceptance (test only)
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    # Only the approved same-repository candidate branch. No fork, no
+    # pull_request_target, no secret-bearing or publication workflow.
+    if: >-
+      github.repository == 'ThingsPanel/thingspanel-connector-fronius-solar' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.base.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id &&
+      github.event.pull_request.head.ref == 'tp819/v001-stock-harness'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      TP819_PROJECT: tp819-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ThingsPanel/thingspanel-connector-fronius-solar
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact authorized PR source, before any platform work
+        env:
+          AUTHORIZED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$AUTHORIZED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse HEAD)" == "$AUTHORIZED_HEAD_SHA" ]]
+          SOURCE=f59906e0c07dc72a3c77e9171ee5d5342e452f8c
+          [[ "$(git rev-parse "$SOURCE^{tree}")" == 'ec421723b9fc432aa14fabc33cb60f567887f978' ]]
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          # The platform harness archives only this immutable runtime tree.
+          # Fail closed before running it if any runtime file changed.
+          if git diff --name-only "$SOURCE"..HEAD | grep -Ev '^(\.github/workflows/acceptance-v1410\.yml|ci/v1410/[^/]+|ci/v1410/aclprobe/main(_test)?\.go)$'; then exit 1; fi
+      - name: V001 local source platform acceptance (no publication)
+        run: |
+          export TP819_LAB_DIR="$RUNNER_TEMP/$TP819_PROJECT/stack"
+          export TP819_EVIDENCE="$RUNNER_TEMP/$TP819_PROJECT/evidence"
+          # The official native Linux preparation has a root-only branch which
+          # assigns the private broker mount to UID/GID 1883. Notification
+          # identities must also be owned by root for cap_drop: ALL containers.
+          # Use the disposable runner's root install path, not permissive chmod.
+          rc=0
+          sudo env "PATH=$PATH" "GITHUB_ACTIONS=$GITHUB_ACTIONS" "RUNNER_OS=$RUNNER_OS" "RUNNER_ARCH=$RUNNER_ARCH" "RUNNER_TEMP=$RUNNER_TEMP" "TP819_PROJECT=$TP819_PROJECT" "TP819_LAB_DIR=$TP819_LAB_DIR" "TP819_EVIDENCE=$TP819_EVIDENCE" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory "GIT_CONFIG_VALUE_0=$PWD" bash ci/v1410/run.sh || rc=$?
+          # Hand only the sanitized artifact and its directories back to runner.
+          if sudo test -f "$TP819_EVIDENCE/acceptance.txt"; then
+            sudo chown "$(id -u):$(id -g)" "$(dirname "$TP819_LAB_DIR")" "$TP819_EVIDENCE" "$TP819_EVIDENCE/acceptance.txt"
+          fi
+          exit "$rc"
+      - name: Sanitized acceptance evidence (even on failure)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: V001-local-source-v1410-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/${{ env.TP819_PROJECT }}/evidence/acceptance.txt
+          if-no-files-found: warn
+          retention-days: 14

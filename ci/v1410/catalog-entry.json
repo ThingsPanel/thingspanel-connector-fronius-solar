@@ -1,0 +1,47 @@
+{
+  "id": "fronius-solar",
+  "version": "1.0.1",
+  "kind": "service",
+  "description": "Fronius site and optional classic Ohmpilot monitoring \u2014 disposable lab candidate",
+  "image_id": "__IMAGE_ID__",
+  "image_platform": "linux/amd64",
+  "entrypoint": "/app",
+  "args": [],
+  "env": [
+    "CONNECTOR_SERVICE_IDENTIFIER=fronius-solar",
+    "CONNECTOR_INSTANCE_ID=fronius-solar-1",
+    "THINGSPANEL_BACKEND_URL=http://backend:9999",
+    "TP_MQTT_BROKER=tcp://mosquitto:1883",
+    "SERVICE_SYNC_INTERVAL=60s"
+  ],
+  "health": {
+    "port": 9001,
+    "path": "/health"
+  },
+  "platform": {
+    "binding": "none",
+    "service_identifier": "fronius-solar",
+    "http_port": 9001,
+    "service_plugin": {
+      "name": "fronius-solar",
+      "service_type": 2,
+      "description": "Fronius Solar API V1 ThingsPanel connector",
+      "config": {
+        "sub_topic_prefix": "plugin/fronius-solar/",
+        "http_address": "{alias}:{http_port}"
+      }
+    },
+    "network_alias": "fronius-solar"
+  },
+  "identity": {
+    "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
+  },
+  "env_user": {
+    "FRONIUS_OHMPILOT_ALLOWED_CIDRS": {
+      "required": false,
+      "secret": false,
+      "description": "Optional operator-approved exact classic Ohmpilot destination CIDRs; no default, /0 forbidden. Original site mode does not require this field.",
+      "pattern": "[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])(?: *, *[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))*"
+    }
+  }
+}

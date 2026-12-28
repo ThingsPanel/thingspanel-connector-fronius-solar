@@ -47,7 +47,7 @@ func assertDiscoveryEntry(t *testing.T, config map[string]any, remote string) {
 		t.Fatalf("SDK device list failed: %d %s (%v)", w.Code, w.Body.String(), e)
 	}
 	for _, d := range out.Data.List {
-		if d.ProtocolConfig == marshal(map[string]any{"remote_id": remote}) && d.DeviceNumber != "" {
+		if d.ProtocolConfig == marshal(map[string]any{"remote_id": remote, "device_number": deviceNumber(value(config, "source_id"), remote)}) && d.DeviceNumber == deviceNumber(value(config, "source_id"), remote) {
 			return
 		}
 	}
